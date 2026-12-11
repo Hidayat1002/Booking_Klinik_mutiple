@@ -7,6 +7,8 @@ use App\Support\Tenant;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\Rule;
 use Laravel\Socialite\Facades\Socialite;
 
@@ -48,6 +50,23 @@ class AuthController extends Controller
         $id = trim($r->login ?? '');
         $field = str_contains($id, '@') ? 'email' : 'phone';
         $val = $field === 'phone' ? User::normalizePhone($id) : $id;
+
+        // Batasi tebak-tebakan kata sandi: 5 kali gagal per akun + IP, tunggu 1 menit
+        $key = 'masuk|' . mb_strtolower($val) . '|' . $r->ip();
+        if (RateLimiter::tooManyAttempts($key, 5)) {
+            return back()->withErrors(['login' => 'Terlalu banyak percobaan. Coba lagi dalam ' . RateLimiter::availableIn($key) . ' detik.'])->withInput($r->only('login'));
+        }
+
+        // Akun Super Admin boleh lewat pintu "Admin klinik" di klinik mana pun, sebagai owner klinik itu
+        if ($r->input('sebagai') === 'admin' && $field === 'email') {
+            $admin = User::withoutGlobalScopes()->where('role', 'superadmin')->whereNull('deleted_at')->where('email', $val)->first();
+            if ($admin && Hash::check((string) $r->password, (string) $admin->password)) {
+                RateLimiter::clear($key);
+
+                return $this->enterAsOwner($r, $admin);
+            }
+        }
+
         if (Auth::attempt([$field => $val, 'password' => $r->password], true)) {
             // Masuk lewat pintu tertentu (Admin / Petugas / Pasien): peran akun harus cocok
             $as = (string) $r->input('sebagai');
@@ -58,9 +77,12 @@ class AuthController extends Controller
                     ->withInput($r->only('login'));
             }
 
+            RateLimiter::clear($key);
             $r->session()->regenerate();
             return redirect()->intended(route(auth()->user()->homeRoute()));
         }
+
+        RateLimiter::hit($key, 60);
 
         // Akun yang dihapus (flag) tidak bisa login. Pesan khusus hanya muncul kalau
         // kata sandinya benar, supaya orang lain tidak bisa menebak akun yang pernah ada.
@@ -70,6 +92,22 @@ class AuthController extends Controller
         }
 
         return back()->withErrors(['login' => 'Email/nomor HP atau kata sandi salah.'])->withInput();
+    }
+
+    /** Super Admin sudah membuktikan kata sandinya; masuk memakai akun Owner klinik ini. */
+    private function enterAsOwner(Request $r, User $admin)
+    {
+        $owner = User::where('role', 'owner')->orderBy('id')->first();
+        if (! $owner) {
+            return back()->withErrors(['login' => 'Klinik ini belum punya akun Owner. Tambahkan lewat Super Admin, menu Kelola akun.'])->withInput($r->only('login'));
+        }
+
+        Auth::login($owner);                      // tanpa "ingat saya"
+        $r->session()->forget('url.intended');
+        $r->session()->put('impersonation', ['by' => $admin->id, 'as' => $owner->id]);
+        Log::notice('Super Admin masuk sebagai owner klinik', ['by' => $admin->id, 'as' => $owner->id, 'clinic' => Tenant::clinic()?->slug]);
+
+        return redirect()->route('admin.dashboard');
     }
     public function googleRedirect()
     {
@@ -119,6 +157,11 @@ class AuthController extends Controller
     }
     public function logout(Request $r)
     {
+        // Super Admin yang sedang "masuk sebagai": Keluar = kembali ke platform (akun klinik tidak ikut di-logout)
+        if (\App\Support\Impersonation::active()) {
+            return app(ImpersonationController::class)->stop($r);
+        }
+
         Auth::logout();
         $r->session()->invalidate();
         $r->session()->regenerateToken();

@@ -14,7 +14,8 @@ class EnsureProfileComplete
 {
     public function handle(Request $r, Closure $next)
     {
-        if ($r->user() && $r->user()->needsProfile() && ! $r->routeIs('profile.*', 'logout')) {
+        // Super Admin yang "masuk sebagai" tidak boleh dipaksa mengisi data pribadi orang lain
+        if (! \App\Support\Impersonation::active() && $r->user() && $r->user()->needsProfile() && ! $r->routeIs('profile.*', 'logout')) {
             return redirect()->route('profile.form');
         }
 

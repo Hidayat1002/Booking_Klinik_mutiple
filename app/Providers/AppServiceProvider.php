@@ -21,6 +21,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Login apa pun menghapus status "masuk sebagai" yang tertinggal di sesi
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Auth\Events\Login::class, fn () => session()->forget('impersonation'));
         // Peringatan "notifikasi WhatsApp gagal" tampil di semua halaman untuk Owner & Petugas
         View::composer('layouts.app', function ($view) {
             $user  = auth()->user();

@@ -26,6 +26,7 @@ return Application::configure(basePath: dirname(__DIR__))
         });
 
         $middleware->alias([
+            'platform.clinic' => \App\Http\Middleware\UsePlatformClinic::class,
             'superadmin' => \App\Http\Middleware\EnsureSuperAdmin::class,
             'role' => \App\Http\Middleware\EnsureRole::class,
             'not.blacklisted' => \App\Http\Middleware\EnsureNotBlacklisted::class,

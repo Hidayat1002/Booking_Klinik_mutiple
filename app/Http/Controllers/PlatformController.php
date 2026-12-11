@@ -40,13 +40,18 @@ class PlatformController extends Controller
         return redirect()->route('platform.login');
     }
 
-    /** Super Admin membuka sebuah klinik: lanjut ke portal klinik (pilih masuk sebagai Admin / Petugas / Bidan / Pasien). */
+    /** Super Admin membuka sebuah klinik: pilih pintu Admin / Petugas / Pasien, lalu login. */
     public function openClinic(int $id)
     {
         $clinic = Clinic::findOrFail($id);
         session(['from_platform' => true]);
 
-        return redirect($clinic->url . '/portal');
+        $doors = [];
+        foreach (PlatformUserController::GROUPS as $key => $g) {
+            $doors[$key] = $g + ['total' => User::where('clinic_id', $clinic->id)->whereIn('role', $g['roles'])->count()];
+        }
+
+        return view('platform.clinic-open', ['clinic' => $clinic, 'doors' => $doors]);
     }
 
     // ===================== Auth =====================
@@ -61,6 +66,8 @@ class PlatformController extends Controller
     public function login(Request $r)
     {
         $d = $r->validate(['email' => 'required|email', 'password' => 'required']);
+
+        $r->session()->forget('impersonation');
 
         if (Auth::attempt(['email' => $d['email'], 'password' => $d['password'], 'role' => 'superadmin'], $r->boolean('remember'))) {
             $r->session()->regenerate();
@@ -142,6 +149,8 @@ class PlatformController extends Controller
             'slug'           => ['nullable', 'max:60', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/', 'unique:clinics,slug', Rule::notIn(Clinic::RESERVED_SLUGS)],
             'city'           => 'nullable|string|max:80',
             'address'        => 'nullable|string|max:255',
+            'about'          => 'nullable|string|max:1000',
+            'clinic_code'    => 'nullable|max:30|unique:clinics,clinic_code',
             'phone'          => 'nullable|string|max:30',
             'plan_id'        => 'nullable|exists:plans,id',
             'status'         => ['nullable', Rule::in(['trial', 'active', 'suspended'])],
@@ -176,6 +185,8 @@ class PlatformController extends Controller
                 'city'        => $d['city'] ?? null,
                 'address'     => $d['address'] ?? null,
                 'phone'       => $d['phone'] ?? null,
+                'about'       => $d['about'] ?? null,
+                'clinic_code' => $d['clinic_code'] ?? null,
                 'plan_id'     => $d['plan_id'] ?? Plan::where('is_active', true)->orderBy('price')->value('id'),
                 'status'      => $status,
                 'expires_at'  => $d['expires_at'] ?? ($status === 'trial' ? today()->addDays(14) : null),
@@ -213,7 +224,10 @@ class PlatformController extends Controller
     public function clinicUpdate(Request $r, int $id)
     {
         $clinic = Clinic::findOrFail($id);
-        $d = $r->validate($this->clinicRules() + ['slug' => $this->slugRules($clinic->id)], self::SLUG_MESSAGES);
+        $d = $r->validate($this->clinicRules() + [
+            'slug'        => $this->slugRules($clinic->id),
+            'clinic_code' => ['sometimes', 'required', 'max:30', Rule::unique('clinics', 'clinic_code')->ignore($clinic->id)],
+        ], self::SLUG_MESSAGES);
         $d['closed_days'] = $this->daysCsv($d['closed_days'] ?? []);
         $clinic->update($d);
 
@@ -251,6 +265,7 @@ class PlatformController extends Controller
             'name'       => 'required|string|max:120',
             'city'       => 'nullable|string|max:80',
             'address'    => 'nullable|string|max:255',
+            'about'      => 'nullable|string|max:1000',
             'phone'      => 'nullable|string|max:30',
             'plan_id'    => 'required|exists:plans,id',
             'status'     => ['required', Rule::in(['trial', 'active', 'suspended'])],

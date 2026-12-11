@@ -12,23 +12,29 @@ class UserManagementController extends Controller
      * 'patients' = menu Pasien (owner & petugas)
      * 'users'    = menu Petugas (owner saja): hanya owner, petugas, bidan. Pasien TIDAK tampil di sini.
      */
-    private function mode(Request $r): string
+    protected function mode(Request $r): string
     {
         return $r->routeIs('admin.users.*') ? 'users' : 'patients';
     }
 
-    private function base(string $mode): string
+    protected function base(string $mode): string
     {
         return $mode === 'users' ? 'admin.users' : 'admin.patients';
     }
 
-    private function roles(string $mode): array
+    protected function roles(string $mode): array
     {
         return $mode === 'users' ? User::STAFF_ROLES : ['patient'];
     }
 
+    /** Kembali ke daftar setelah simpan/hapus (di-override panel Super Admin). */
+    protected function toList(string $mode): \Illuminate\Http\RedirectResponse
+    {
+        return redirect()->route($this->base($mode) . '.index');
+    }
+
     // Walau menebak ID, menu Pasien tidak bisa menyentuh akun petugas dan sebaliknya
-    private function ensureAllowed(Request $r, User $user): void
+    protected function ensureAllowed(Request $r, User $user): void
     {
         abort_unless(in_array($user->role, $this->roles($this->mode($r)), true), 404);
     }
@@ -116,7 +122,7 @@ class UserManagementController extends Controller
             $this->syncPractitioner($user, $extra);
         }
 
-        return redirect()->route($this->base($mode) . '.index')->with('ok', "Akun {$user->name} dibuat.");
+        return $this->toList($mode)->with('ok', "Akun {$user->name} dibuat.");
     }
 
     public function edit(Request $r, User $user)
@@ -160,7 +166,7 @@ class UserManagementController extends Controller
         $user->update(array_diff_key($data, $extra));
         $this->syncPractitioner($user->fresh(), $extra);
 
-        return redirect()->route($this->base($mode) . '.index')->with('ok', "Akun {$user->name} diperbarui.");
+        return $this->toList($mode)->with('ok', "Akun {$user->name} diperbarui.");
     }
 
     public function destroy(Request $r, User $user)
@@ -191,7 +197,7 @@ class UserManagementController extends Controller
 
         $note = $cancelled ? " {$cancelled} booking aktif dibatalkan." : '';
 
-        return redirect()->route($this->base($mode) . '.index')->with('ok', "Akun {$user->name} dihapus.{$note}");
+        return $this->toList($mode)->with('ok', "Akun {$user->name} dihapus.{$note}");
     }
 
     public function restore(Request $r, int $id)
@@ -204,7 +210,7 @@ class UserManagementController extends Controller
             Practitioner::withTrashed()->whereKey($user->practitioner_id)->update(['is_active' => true]);
         }
 
-        return redirect()->route($this->base($mode) . '.index')
+        return $this->toList($mode)
             ->with('ok', "Akun {$user->name} dipulihkan. Booking yang sempat dibatalkan tidak otomatis kembali.");
     }
 
@@ -266,7 +272,7 @@ class UserManagementController extends Controller
     }
 
     /** Data bidan lama (mis. dari seeder) yang belum punya akun login */
-    private function unlinkedPractitioners()
+    protected function unlinkedPractitioners()
     {
         return Practitioner::where('is_active', true)
             ->whereNotIn('id', User::whereNotNull('practitioner_id')->pluck('practitioner_id'))

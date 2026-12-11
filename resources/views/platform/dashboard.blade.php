@@ -65,6 +65,7 @@
       <span class="pill p-{{ $c->effective_status }}" style="min-width:104px;text-align:center">{{ $c->status_label }}</span>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <a class="btn sm" href="{{ route('platform.clinics.open', $c->id) }}">Buka klinik →</a>
+        <a class="btn ghost sm" href="{{ route('platform.users.index', $c->id) }}">Kelola akun</a>
         <a class="btn ghost sm" href="{{ route('platform.payments') }}">Perpanjang</a>
         <a class="btn ghost sm" href="{{ route('platform.clinics.edit', $c->id) }}">Edit</a>
       </div>

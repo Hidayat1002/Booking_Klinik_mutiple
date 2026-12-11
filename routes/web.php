@@ -1,6 +1,6 @@
 <?php
 
-use App\Http\Controllers\{AdminController, AuthController, BidanController, BookingController, ClinicScheduleController, HomeController, PlatformController, PractitionerScheduleController, ReminderController, ReportController, ServiceController, UserManagementController};
+use App\Http\Controllers\{ImpersonationController, PlatformUserController, AdminController, AuthController, BidanController, BookingController, ClinicScheduleController, HomeController, PlatformController, PractitionerScheduleController, ReminderController, ReportController, ServiceController, UserManagementController};
 use App\Http\Middleware\EnsureProfileComplete;
 use Illuminate\Support\Facades\Route;
 
@@ -17,9 +17,24 @@ Route::get('/auth/google/callback', [AuthController::class, 'googleCallback'])->
 Route::prefix('platform')->name('platform.')->group(function () {
     // Tanpa middleware 'guest' (lihat PlatformController::loginForm): mencegah loop redirect
     Route::get('/masuk', [PlatformController::class, 'loginForm'])->name('login');
-    Route::post('/masuk', [PlatformController::class, 'login']);
+    Route::post('/masuk', [PlatformController::class, 'login'])->middleware('throttle:5,1');
+
+    // Di luar middleware 'superadmin': saat dipanggil, yang sedang login adalah akun klinik
+    Route::post('/kembali', [ImpersonationController::class, 'stop'])->name('impersonate.stop');
 
     Route::middleware('superadmin')->group(function () {
+        // Kelola akun (admin, petugas/bidan, pasien) per klinik
+        Route::prefix('klinik/{kid}/akun')->whereNumber('kid')->middleware('platform.clinic')->name('users.')->group(function () {
+            Route::get('/', [PlatformUserController::class, 'index'])->name('index');
+            Route::get('/tambah', [PlatformUserController::class, 'create'])->name('create');
+            Route::post('/', [PlatformUserController::class, 'store'])->name('store');
+            Route::get('/{user}/edit', [PlatformUserController::class, 'edit'])->name('edit');
+            Route::put('/{user}', [PlatformUserController::class, 'update'])->name('update');
+            Route::delete('/{user}', [PlatformUserController::class, 'destroy'])->name('destroy');
+            Route::post('/{uid}/pulihkan', [PlatformUserController::class, 'restore'])->whereNumber('uid')->name('restore');
+            Route::post('/{user}/blacklist', [PlatformUserController::class, 'blacklist'])->name('blacklist');
+            Route::post('/{user}/buka-blacklist', [PlatformUserController::class, 'unblacklist'])->name('unblacklist');
+        });
         Route::post('/keluar', [PlatformController::class, 'logout'])->name('logout');
         Route::get('/', [PlatformController::class, 'dashboard'])->name('dashboard');
 

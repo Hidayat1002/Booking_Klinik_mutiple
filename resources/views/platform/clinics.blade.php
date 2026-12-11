@@ -23,6 +23,7 @@
       <td>{{ $c->expires_at ? $c->expires_at->format('Y-m-d') : 'Tanpa batas' }}@if($c->days_left !== null && $c->days_left >= 0 && $c->days_left <= 7)<small style="color:var(--amber)">{{ $c->days_left }} hari lagi</small>@endif</td>
       <td class="right" style="white-space:nowrap">
         <a class="btn sm" href="{{ route('platform.clinics.open', $c->id) }}">Buka klinik →</a>
+        <a class="btn ghost sm" href="{{ route('platform.users.index', $c->id) }}">Kelola akun</a>
         <a class="btn ghost sm" href="{{ route('platform.clinics.edit', $c->id) }}">Edit</a>
         <form method="POST" action="{{ route('platform.clinics.toggle', $c->id) }}" style="display:inline" onsubmit="return confirm('{{ $c->status === 'suspended' ? 'Aktifkan' : 'Tangguhkan' }} {{ $c->name }}?')">@csrf
           <button class="btn sm {{ $c->status === 'suspended' ? 'ghost' : 'danger' }}">{{ $c->status === 'suspended' ? 'Aktifkan' : 'Tangguhkan' }}</button>

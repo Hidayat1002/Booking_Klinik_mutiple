@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\{Announcement, Booking, ClinicClosure, Schedule, Service};
+use App\Models\{Announcement, Booking, ClinicClosure, Practitioner, Schedule, Service};
 use App\Support\ClinicHours;
 
 class HomeController extends Controller
@@ -17,7 +17,7 @@ class HomeController extends Controller
             return $this->landing();
         }
 
-        if ($user->needsProfile()) {
+        if ($user->needsProfile() && ! \App\Support\Impersonation::active()) {
             return redirect()->route('profile.form');
         }
 
@@ -50,9 +50,8 @@ class HomeController extends Controller
         }
 
         return view('tenant.portal', [
-            'clinic'       => \App\Support\Tenant::clinic(),
             'fromPlatform' => (bool) session('from_platform'),
-        ]);
+        ] + $this->profile());
     }
 
     private function landing()
@@ -62,9 +61,53 @@ class HomeController extends Controller
         return view('landing', [
             'open'         => $open,
             'hours'        => $hours,
-            'services'     => Service::where('is_active', true)->orderBy('name')->get(),
             'announcement' => Announcement::whereNotNull('published_at')->latest('published_at')->latest('id')->first(),
-        ]);
+        ] + $this->profile());
+    }
+
+    /** Profil klinik aktif untuk halaman depan & portal (semua query otomatis terbatas pada klinik ini). */
+    private function profile(): array
+    {
+        $practitioners = Practitioner::where('is_active', true)
+            ->with(['schedules' => fn($q) => $q->orderBy('day_of_week')->orderBy('start_time')])
+            ->orderBy('name')->get()
+            ->map(fn($p) => [
+                'name'     => $p->full_name,
+                'initial'  => mb_strtoupper(mb_substr($p->name, 0, 1)),
+                'schedule' => $this->scheduleLines($p->schedules),
+            ]);
+
+        return [
+            'clinic'        => \App\Support\Tenant::clinic(),
+            'services'      => Service::where('is_active', true)->orderBy('name')->get(),
+            'practitioners' => $practitioners,
+            'hoursLabel'    => ClinicHours::label(),
+            'closedLabel'   => ClinicHours::closedDaysLabel(),
+        ];
+    }
+
+    /** Hari berurutan dengan jam sama digabung: "Senin–Jumat · 08:00–16:00" */
+    private function scheduleLines($schedules): array
+    {
+        $groups = [];
+        foreach ($schedules as $s) {
+            $time = substr($s->start_time, 0, 5) . '–' . substr($s->end_time, 0, 5);
+            $day  = (int) $s->day_of_week;
+            $last = array_key_last($groups[$time] ?? []);
+            if ($last !== null && $groups[$time][$last][1] === $day - 1) {
+                $groups[$time][$last][1] = $day;
+            } else {
+                $groups[$time][] = [$day, $day];
+            }
+        }
+
+        $lines = [];
+        foreach ($groups as $time => $ranges) {
+            $days = array_map(fn($r) => ClinicHours::DAY_NAMES[$r[0]] . ($r[1] > $r[0] ? '–' . ClinicHours::DAY_NAMES[$r[1]] : ''), $ranges);
+            $lines[] = implode(', ', $days) . ' · ' . $time;
+        }
+
+        return $lines;
     }
 
     /**

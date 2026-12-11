@@ -377,7 +377,8 @@ class MultiClinicTest extends TestCase
     {
         $this->actingAs($this->superadmin());
 
-        $this->get("/platform/klinik/{$this->b->id}/buka")->assertRedirect($this->b->url . '/portal');
+        $this->get("/platform/klinik/{$this->b->id}/buka")->assertOk()
+            ->assertSee('Masuk sebagai siapa?')->assertSee('Admin klinik')->assertSee('Petugas atau bidan');
 
         $this->get($this->b->url . '/portal')->assertOk()
             ->assertSee('Klinik Bunda Baik')

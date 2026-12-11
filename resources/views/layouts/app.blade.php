@@ -125,6 +125,12 @@
     </aside>
 
     <div class="min-w-0 flex-1">
+      @if(\App\Support\Impersonation::active())
+      <div class="print:hidden" role="status" style="position:sticky;top:0;z-index:40;background:#2a1a22;color:#fff;padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;font-size:14px">
+        <span>Super Admin sedang masuk sebagai <b>{{ $me->name }}</b> ({{ $me->role_label }}) di {{ config('clinic.name') }}. Perubahan tersimpan sungguhan.</span>
+        <form method="POST" action="{{ route('platform.impersonate.stop') }}" style="margin:0">@csrf<button style="background:#fff;color:#2a1a22;border:0;border-radius:10px;padding:8px 14px;font-weight:800;cursor:pointer">Kembali ke Super Admin</button></form>
+      </div>
+      @endif
       <main class="mx-auto w-full @yield('width', 'max-w-6xl') px-4 pb-28 pt-6 sm:px-6 lg:px-8 lg:pb-10 lg:pt-8">
         @if(($notifFailCount ?? 0) > 0)
         <a href="{{ route('admin.reminders.index') }}#gagal" class="fade-up mb-4 flex items-center justify-between gap-3 rounded-xl border border-red-300 bg-red-50 p-3 text-xs font-semibold text-red-800 transition hover:bg-red-100 print:hidden">

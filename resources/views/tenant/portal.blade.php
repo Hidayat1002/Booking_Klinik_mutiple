@@ -54,6 +54,35 @@
 
     <p class="mt-6 text-center text-sm text-mute">Pasien baru? <a href="{{ route('register') }}" class="font-bold text-brand">Daftar di sini</a></p>
   </div>
+
+  <section class="mt-8">
+    <h2 class="text-xl font-extrabold">Tentang {{ $clinic->name }}</h2>
+    <p class="mt-2 text-sm text-mute">@if(filled($clinic->about)){!! nl2br(e($clinic->about)) !!}@else{{ $clinic->name }} memakai TemuBunda untuk pendaftaran pasien, jadwal bidan, dan pengingat kunjungan lewat WhatsApp.@endif</p>
+
+    <h3 class="mt-6 text-base font-extrabold">Bidan kami</h3>
+    <div class="mt-3 grid gap-3 sm:grid-cols-2">
+      @forelse($practitioners as $p)
+        <div class="rounded-2xl border border-line bg-white p-5">
+          <p class="font-extrabold">{{ $p['name'] }}</p>
+          @forelse($p['schedule'] as $line)<p class="text-sm text-mute">{{ $line }}</p>@empty<p class="text-sm text-mute">Jadwal praktik belum diatur.</p>@endforelse
+        </div>
+      @empty
+        <p class="text-sm text-mute">Data bidan belum ditambahkan.</p>
+      @endforelse
+    </div>
+
+    <h3 class="mt-6 text-base font-extrabold">Layanan</h3>
+    <div class="mt-3 grid gap-3 sm:grid-cols-2">
+      @forelse($services as $s)
+        <div class="flex items-center justify-between gap-4 rounded-2xl border border-line bg-white p-5">
+          <p class="font-bold">{{ $s->name }}</p>
+          <p class="shrink-0 font-extrabold text-brand">Rp{{ number_format($s->price, 0, ',', '.') }}</p>
+        </div>
+      @empty
+        <p class="text-sm text-mute">Daftar layanan belum ditambahkan.</p>
+      @endforelse
+    </div>
+  </section>
 </main>
 </body>
 </html>
