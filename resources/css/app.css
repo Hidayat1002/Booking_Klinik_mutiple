@@ -1,0 +1,96 @@
+@import 'tailwindcss';
+@source '../views/**/*.blade.php';
+
+@theme {
+  --color-brand: #b72b68;
+  --color-brand-dark: #a3254f;
+  --color-leaf: #2f7d5b;
+  --color-leaf-soft: #e3f1ea;
+  --color-blush: #fff7fa;
+  --color-soft: #fce7f0;
+  --color-plum: #8e1f50;
+  --color-ink: #2a1a22;
+  --color-mute: #6f5a64;
+  --color-line: #f3d9e4;
+  --font-sans: 'Plus Jakarta Sans', 'Inter', ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Semua ukuran (rem) ikut membesar di layar lebar */
+html { font-size: 16px; }
+@media (min-width: 1280px) { html { font-size: 17px; } }
+@media (min-width: 1536px) { html { font-size: 18px; } }
+
+/* Latar lembut dengan "blob" warna di pojok */
+body {
+  background-color: #fff7fa;
+  color: #2a1a22;
+}
+
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes pulse-ring {
+  0%   { box-shadow: 0 0 0 0 rgba(34, 197, 94, .55); }
+  100% { box-shadow: 0 0 0 10px rgba(34, 197, 94, 0); }
+}
+
+@keyframes pop {
+  0%   { transform: scale(.4); opacity: 0; }
+  70%  { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1); }
+}
+
+@layer components {
+  .no-scrollbar { scrollbar-width: none; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  .pop { animation: pop .55s cubic-bezier(.2, .9, .3, 1.2) both; }
+  .label { @apply mb-1.5 block text-xs font-semibold text-neutral-600; }
+  .fade-up { animation: fade-up .45s ease both; }
+  .stagger > * { animation: fade-up .45s ease both; }
+  .stagger > *:nth-child(2) { animation-delay: .06s; }
+  .stagger > *:nth-child(3) { animation-delay: .12s; }
+  .stagger > *:nth-child(4) { animation-delay: .18s; }
+  .stagger > *:nth-child(5) { animation-delay: .24s; }
+  .stagger > *:nth-child(n+6) { animation-delay: .3s; }
+
+  .hero {
+    background-image: linear-gradient(135deg, #c9396f 0%, #b72b68 50%, #8e4aa8 100%);
+    @apply relative overflow-hidden rounded-3xl text-white shadow-lg shadow-brand/20;
+  }
+  .hero::before, .hero::after {
+    content: ''; @apply pointer-events-none absolute rounded-full bg-white/10;
+  }
+  .hero::before { width: 14rem; height: 14rem; right: -4rem; top: -5rem; }
+  .hero::after  { width: 9rem; height: 9rem; right: 6rem; bottom: -5rem; }
+
+  .btn {
+    background-color: #b72b68;
+    @apply block w-full rounded-xl py-3 text-center text-sm font-bold text-white shadow-md shadow-brand/25 transition hover:bg-brand-dark active:scale-[.98];
+  }
+  .btn-out { @apply block w-full rounded-xl border border-line bg-white py-3 text-center text-sm font-semibold text-brand transition hover:bg-soft active:scale-[.98]; }
+  .input { @apply w-full rounded-xl border border-line bg-white px-3 py-2.5 text-sm outline-none transition focus:border-brand focus:ring-4 focus:ring-brand/10; }
+  .card { @apply rounded-[20px] border border-line bg-white p-4 shadow-sm shadow-brand/5; }
+  a.card { @apply transition hover:border-brand/40 hover:shadow-md; }
+
+  /* Badge status booking: pakai class "badge badge-{{ $b->status }}" */
+  .badge { @apply inline-block rounded-full bg-soft px-2.5 py-0.5 text-[11px] font-semibold text-brand; }
+  .badge-pending    { @apply bg-amber-100 text-amber-800; }
+  .badge-confirmed  { @apply bg-emerald-100 text-emerald-800; }
+  .badge-checked_in { @apply bg-sky-100 text-sky-800; }
+  .badge-done       { @apply bg-neutral-100 text-neutral-600; }
+  .badge-cancelled  { @apply bg-red-100 text-red-700; }
+  .badge-no_show    { @apply bg-orange-100 text-orange-800; }
+  .badge-blacklist  { @apply bg-neutral-800 text-white; }
+
+  .live-dot { @apply inline-block h-2 w-2 rounded-full bg-green-500; animation: pulse-ring 1.6s infinite; }
+}
+
+/* ===== Layout klinik bergaya redesign: sidebar kiri + konten ===== */
+@layer components {
+  .side-link { @apply flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-neutral-600 transition hover:bg-soft hover:text-brand; }
+  .side-link[data-on] { @apply bg-brand text-white shadow-md shadow-brand/25 hover:bg-brand hover:text-white; }
+  .side-grp { @apply mb-1 mt-5 px-3 text-[10px] font-extrabold uppercase tracking-widest text-neutral-400; }
+  .pill { @apply inline-block rounded-full px-3 py-0.5 text-xs font-bold; }
+  .kpi { @apply rounded-[20px] border border-line bg-white p-4; }
+}
